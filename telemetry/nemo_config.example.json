@@ -1,0 +1,8 @@
+{
+  "home_base": "100.x.y.z",
+  "udp_port": 5005,
+  "port": "auto",
+  "heading_offset_deg": 0,
+  "victron_address": "AA:BB:CC:DD:EE:FF",
+  "victron_key": "paste the 32-character key from VictronConnect here"
+}

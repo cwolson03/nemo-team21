@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+logs/
+nemo_config.json
+pi_target.txt

@@ -1,0 +1,66 @@
+N.E.M.O. navigation and link test report
+Source: logs/run_20261123_144214_G123bar/receiver.log
+Logged 2026-11-23 14:43:01 to 15:11:20 (00:28:18), PC clock
+
+RECEIVER OUTPUT
+  Lines logged: 115,801 (114,128 NMEA sentences)   failed checksum: 0   receiver powered for 00:27:58
+  GGA:   8,381    5.00 per second
+  RMC:   8,381    5.00 per second
+  VTG:   8,373    4.99 per second
+  HDT:   8,375    4.99 per second
+  GST:   8,381    5.00 per second
+  Position epochs: 8,318 logged of 8,325 produced (0.08% missing), one every 0.20 s
+
+TIME TO FIRST FIX (from the moment the port appears, about 1 to 2 s after power is applied)
+  Power cycle 1 at 14:43:01:   first fix  14.8 s   first locked heading  20.6 s
+  Power cycle 2 at 15:01:00:   first fix   0.5 s   first locked heading   1.3 s   off for 0 min before
+    The receiver already had a fix when the port opened, so this is not a power-on time.
+
+CART STILL: position scatter and heading
+  mark                   time used s  fixes  sats   CEP m   R95 m  2DRMS m  heading    sd  lock %  baseline m
+  check              14:44:16     54    273  28.0   0.169   0.268    0.350   230.58  0.17   100.0      0.5738
+  ref                14:45:32    894   4473  28.0   0.253   0.539    0.618   230.58  0.17   100.0      0.5708
+  ref b1             15:01:14     11     59  28.0   0.079   0.142    0.178   319.12  0.14   100.0      0.5764
+  b1                 15:01:35    114    573  28.0   0.143   0.290    0.339   318.46  0.22   100.0      0.5747
+  b2                 15:03:54    115    574  28.0   0.138   0.298    0.340    46.88  0.90   100.0      0.5637
+  b3                 15:06:13    115    575  28.0   0.170   0.357    0.472   136.99  0.58   100.0      0.5750
+  b4                 15:08:29    114    570  28.0   0.152   0.367    0.456   228.94  0.18   100.0      0.5686
+  CEP: half the fixes fall within this distance of their own mean. R95: 95% do. 2DRMS: twice the
+  horizontal RMS scatter. These measure repeatability. Accuracy needs a known point (--ref).
+  Each row uses the longest stretch where the heading stayed within 3 deg of its median.
+
+  Mean position of each still segment:
+    check             38.03834677, -84.50571272
+    ref               38.03834404, -84.50571776
+    ref b1            38.03834656, -84.50571756
+    b1                38.03834740, -84.50571654
+    b2                38.03834458, -84.50571740
+    b3                38.03834176, -84.50572611
+    b4                38.03834752, -84.50572215
+
+  Change in mean heading between consecutive still segments:
+    check -> ref:    +0.01 deg
+    ref -> ref b1:   +88.53 deg
+    ref b1 -> b1:    -0.66 deg
+    b1 -> b2:   +88.43 deg
+    b2 -> b3:   +90.11 deg
+    b3 -> b4:   +91.95 deg
+
+  Antenna spacing measured by the receiver: 0.5719 m (22.51 in). Compare with the tape.
+
+ACCURACY AGAINST THE REFERENCE POINT 38.03834700, -84.50572600
+  ref: mean position is 0.79 m from the reference (+0.72 m east, -0.33 m north)
+    50% of fixes within 0.87 m, 95% within 1.02 m, worst 1.07 m, 2DRMS about the reference 1.71 m
+  The reference's own uncertainty adds to these figures. State where its coordinates came from.
+
+HEADING AGAINST KNOWN BEARINGS
+  ref                known  229.50   measured  230.58   error  +1.08 deg
+  b4                 known  229.50   measured  228.94   error  -0.56 deg
+
+CHECKS
+  PASS  ER21     GGA and RMC present, no checksum failures: GGA 8,381, RMC 8,381, 0 failed
+  PASS  ER16     every fix under 60 s: 14.8 s
+        Heading  repeatability, 1 sigma, worst still segment: 0.90 deg
+  PASS  Accuracy 2DRMS about the known point at or under 5 m: 1.71 m
+  PASS  Heading  within 2 deg of each known bearing: worst 1.08 deg
+

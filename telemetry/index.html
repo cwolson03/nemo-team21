@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N.E.M.O. Home Base</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f4f4f2; --surface-1: #fcfcfb; --surface-2: #ebebe8; --border: #d9d8d3;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #8a8985;
+    --accent: #2a78d6; --ais: #eb6834; --track: #2a78d6;
+    --good: #0ca30c; --warning: #fab219; --critical: #d03b3b;
+    --meter-track: #cde2fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --surface-0: #121211; --surface-1: #1a1a19; --surface-2: #262625; --border: #34342f;
+      --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #8a8985;
+      --accent: #3987e5; --ais: #d95926; --track: #3987e5; --meter-track: #184f95;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-0: #121211; --surface-1: #1a1a19; --surface-2: #262625; --border: #34342f;
+    --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #8a8985;
+    --accent: #3987e5; --ais: #d95926; --track: #3987e5; --meter-track: #184f95;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--surface-0); color: var(--text-primary);
+         font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: var(--surface-1);
+           border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0 8px 0 0; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+          font-weight: 600; font-size: 13px; border: 1px solid var(--border); background: var(--surface-2); }
+  .pill .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); }
+  .pill.live .dot { background: var(--good); } .pill.stale .dot { background: var(--warning); }
+  .pill.lost .dot { background: var(--critical); }
+  .meta { color: var(--text-secondary); font-size: 13px; }
+  .meta b { color: var(--text-primary); font-weight: 600; }
+  header .spacer { flex: 1; }
+  header button, .tile button { background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border);
+                  border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  .tile button:active { border-color: var(--accent); color: var(--accent); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tile input { flex: 1; min-width: 80px; background: var(--surface-1); color: var(--text-primary);
+                border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  .ok { color: var(--good); } .bad { color: var(--critical); }
+  header button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  main { flex: 1; display: flex; min-height: 0; }
+  #map { flex: 1; min-height: 300px; background: var(--surface-2); }
+  aside { width: 340px; overflow-y: auto; background: var(--surface-1); border-left: 1px solid var(--border); padding: 12px; }
+  .tile { background: var(--surface-0); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .tile h2 { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 0 0 6px; text-transform: none; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .kv .label { color: var(--text-muted); font-size: 12px; }
+  .kv .value { font-weight: 600; font-size: 15px; }
+  .hero { font-size: 40px; font-weight: 600; line-height: 1.1; }
+  .hero small { font-size: 14px; font-weight: 500; color: var(--text-secondary); margin-left: 6px; }
+  .meter { height: 8px; background: var(--meter-track); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .meter > div { height: 100%; background: var(--accent); border-radius: 4px; width: 0; transition: width .5s; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: var(--text-muted); font-weight: 500; padding: 2px 4px; }
+  td { padding: 3px 4px; border-top: 1px solid var(--border); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-muted); }
+  .boat-icon svg, .ais-icon svg { display: block; overflow: visible; }
+  .ais-label { background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+               border-radius: 4px; padding: 1px 4px; font-size: 11px; white-space: nowrap; }
+  .leaflet-container { font: inherit; }
+  @media (max-width: 820px) {
+    main { flex-direction: column; }
+    aside { width: auto; border-left: 0; border-top: 1px solid var(--border); max-height: 45vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>N.E.M.O. Home Base</h1>
+  <span id="status" class="pill"><span class="dot"></span><span id="statusText">NO DATA</span></span>
+  <span id="replay" class="pill" style="display:none; border-color: var(--warning)"><span id="replayText">REPLAY</span></span>
+  <span class="meta">last heard <b id="age">–</b></span>
+  <span class="meta">telemetry delay <b id="latency">–</b></span>
+  <span class="meta">test <b id="mark">–</b></span>
+  <span class="meta">source <b id="src">–</b></span>
+  <span class="meta">GNSS time <b id="btime">–</b></span>
+  <span class="spacer"></span>
+  <button id="follow" aria-pressed="true" title="Keep the map centered on the boat">Follow boat</button>
+  <button id="center" title="Center on the boat now">Center</button>
+</header>
+<main>
+  <div id="map" role="img" aria-label="Map showing vessel position, track and AIS targets"></div>
+  <aside>
+    <div class="tile">
+      <h2>Speed over ground</h2>
+      <div class="hero"><span id="sog">–</span><small id="sogmph"></small></div>
+      <div class="grid" style="margin-top:6px">
+        <div class="kv"><div class="label">Course over ground</div><div class="value" id="cog">–</div></div>
+        <div class="kv"><div class="label">Heading (dual antenna)</div><div class="value" id="hdg">–</div></div>
+        <div class="kv"><div class="label">Heading solution</div><div class="value" id="hdgstate">–</div></div>
+        <div class="kv"><div class="label">Antenna baseline</div><div class="value" id="baseline">–</div></div>
+      </div>
+    </div>
+    <div class="tile">
+      <h2>Position</h2>
+      <div class="grid">
+        <div class="kv"><div class="label">Latitude</div><div class="value" id="lat">–</div></div>
+        <div class="kv"><div class="label">Longitude</div><div class="value" id="lon">–</div></div>
+        <div class="kv"><div class="label">Fix</div><div class="value" id="fix">–</div></div>
+        <div class="kv"><div class="label">Satellites</div><div class="value" id="sats">–</div></div>
+        <div class="kv"><div class="label">HDOP</div><div class="value" id="hdop">–</div></div>
+        <div class="kv"><div class="label">Receiver error (1σ)</div><div class="value" id="acc">–</div></div>
+      </div>
+    </div>
+    <div class="tile" id="pwrTile">
+      <h2>Power, from the solar charge controller</h2>
+      <div class="grid">
+        <div class="kv"><div class="label">Solar input</div><div class="value" id="solar">–</div></div>
+        <div class="kv"><div class="label">Charge stage</div><div class="value" id="stage">–</div></div>
+        <div class="kv"><div class="label">Bus voltage</div><div class="value" id="vbus">–</div></div>
+        <div class="kv"><div class="label">Charge current</div><div class="value" id="ichg">–</div></div>
+        <div class="kv"><div class="label">Energy today</div><div class="value" id="yield">–</div></div>
+        <div class="kv"><div class="label" id="socLabel">Battery charge level</div><div class="value" id="soc">–</div></div>
+        <div class="kv"><div class="label">Battery current</div><div class="value" id="ibat">–</div></div>
+      </div>
+    </div>
+    <div class="tile" id="propTile">
+      <h2>Motors</h2>
+      <div class="grid">
+        <div class="kv"><div class="label">Command</div><div class="value" id="mstate">–</div></div>
+        <div class="kv"><div class="label">Report age</div><div class="value" id="mage">–</div></div>
+        <div class="kv"><div class="label" id="mleftLabel">Left motor</div><div class="value" id="mleft">–</div></div>
+        <div class="kv"><div class="label" id="mrightLabel">Right motor</div><div class="value" id="mright">–</div></div>
+        <div class="kv"><div class="label">Power into both controllers</div><div class="value" id="mpower">–</div></div>
+        <div class="kv"><div class="label">Values are</div><div class="value" id="msrc">–</div></div>
+      </div>
+    </div>
+    <div class="tile" id="linkTile">
+      <h2>Link, measured on the cart</h2>
+      <div class="grid">
+        <div class="kv"><div class="label">Internet</div><div class="value" id="slstatus">–</div></div>
+        <div class="kv"><div class="label">Starlink dish seen</div><div class="value" id="dish">–</div></div>
+        <div class="kv"><div class="label">Internet round trip</div><div class="value" id="rtt">–</div></div>
+        <div class="kv"><div class="label">To home base and back</div><div class="value" id="basertt">–</div></div>
+        <div class="kv"><div class="label">Availability this run</div><div class="value" id="avail">–</div></div>
+      </div>
+    </div>
+    <div class="tile">
+      <h2>Commands to the cart</h2>
+      <div class="buttons">
+        <button data-cmd="ping">Ping</button>
+        <button data-cmd="ping" data-n="20">Ping 20 times</button>
+        <button data-cmd="rate" data-arg="1">Report every 1 s</button>
+        <button data-cmd="rate" data-arg="10">Every 10 s</button>
+      </div>
+      <div class="buttons" style="margin-top:6px">
+        <input id="markText" placeholder="label for the cart log" maxlength="40">
+        <button id="markBtn">Mark</button>
+      </div>
+      <div class="meta" id="cmdStats" style="margin:8px 0 4px">No commands sent</div>
+      <table>
+        <thead><tr><th>Command</th><th>Reply</th><th class="num">Round trip</th></tr></thead>
+        <tbody id="cmdRows"><tr><td colspan="3" class="muted">Nothing sent yet</td></tr></tbody>
+      </table>
+    </div>
+    <div class="tile" id="sysTile">
+      <h2>Cart computer</h2>
+      <div class="grid">
+        <div class="kv"><div class="label">Host</div><div class="value" id="host">–</div></div>
+        <div class="kv"><div class="label">CPU temperature</div><div class="value" id="cpu">–</div></div>
+        <div class="kv"><div class="label">5 V supply</div><div class="value" id="volt">–</div></div>
+        <div class="kv"><div class="label">Report interval</div><div class="value" id="rate">–</div></div>
+      </div>
+    </div>
+    <div class="tile" id="aisTile" style="display:none">
+      <h2>AIS targets <span class="muted" id="aisMeta"></span></h2>
+      <table>
+        <thead><tr><th>Vessel</th><th class="num">Range</th><th class="num">Brg</th><th class="num">SOG</th><th class="num">Age</th></tr></thead>
+        <tbody id="aisRows"><tr><td colspan="5" class="muted">No AIS device reporting</td></tr></tbody>
+      </table>
+    </div>
+    <div class="tile">
+      <h2>Link counters</h2>
+      <div class="grid">
+        <div class="kv"><div class="label">nav received</div><div class="value" id="cnav">–</div></div>
+        <div class="kv"><div class="label">nav dropped</div><div class="value" id="cdrop">–</div></div>
+        <div class="kv"><div class="label">checks from cart</div><div class="value" id="cais">–</div></div>
+        <div class="kv"><div class="label">bad datagrams</div><div class="value" id="cbad">–</div></div>
+        <div class="kv"><div class="label">track points</div><div class="value" id="ctrack">–</div></div>
+        <div class="kv"><div class="label">sender restarts</div><div class="value" id="creset">–</div></div>
+      </div>
+    </div>
+  </aside>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  if (typeof L === "undefined") {
+    $("map").innerHTML = '<p style="padding:16px;color:var(--text-secondary)">Map library missing: vendor/leaflet.js not found next to index.html.</p>';
+    return;
+  }
+  const FIX = {0: "NO FIX", 1: "GPS", 2: "DGPS", 4: "RTK FIX", 5: "RTK FLOAT", 6: "DEAD RECK"};
+  const fmt = (v, d = 1, unit = "") => (v === null || v === undefined) ? "–" : (Number(v).toFixed(d) + unit);
+  const deg = v => (v === null || v === undefined) ? "–" : (Math.round(v) + "°");
+
+  const map = L.map("map", { zoomControl: true }).setView([38.0385, -84.5050], 16);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const arrowSvg = (color, size, rot, hasHeading) => hasHeading
+    ? `<svg width="${size}" height="${size}" viewBox="-12 -12 24 24" style="transform:rotate(${rot}deg)">
+         <path d="M0,-11 L7,9 L0,5 L-7,9 Z" fill="${color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`
+    : `<svg width="${size}" height="${size}" viewBox="-12 -12 24 24"><circle r="7" fill="${color}" stroke="#fff" stroke-width="2"/></svg>`;
+
+  const boatMarker = L.marker([0, 0], { icon: L.divIcon({ className: "boat-icon", html: "", iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 1000 });
+  const route = L.polyline([], { color: css("--text-muted"), weight: 2, opacity: 0.9, dashArray: "6 6" }).addTo(map);
+  const track = L.polyline([], { color: css("--track"), weight: 2, opacity: 0.9 }).addTo(map);
+  const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const aisLayer = L.layerGroup().addTo(map);
+  let follow = true, haveBoat = false, lastBoat = null;
+
+  $("follow").onclick = () => { follow = !follow; $("follow").setAttribute("aria-pressed", String(follow)); };
+  $("center").onclick = () => { if (lastBoat) map.setView(lastBoat, Math.max(map.getZoom(), 15)); };
+  map.on("dragstart", () => { follow = false; $("follow").setAttribute("aria-pressed", "false"); });
+
+  function rangeBearing(lat1, lon1, lat2, lon2) {
+    const R = 6371000, r = Math.PI / 180;
+    const p1 = lat1 * r, p2 = lat2 * r, dl = (lon2 - lon1) * r;
+    const a = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    const dist = 2 * R * Math.asin(Math.sqrt(a));
+    const y = Math.sin(dl) * Math.cos(p2), x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+    return [dist, (Math.atan2(y, x) / r + 360) % 360];
+  }
+
+  function setStatus(s) {
+    const pill = $("status");
+    pill.className = "pill " + (s.status === "LIVE" ? "live" : s.status === "STALE" ? "stale" : s.status === "LOST" ? "lost" : "");
+    $("statusText").textContent = s.status;
+    $("age").textContent = s.age_s == null ? "–" : (s.age_s < 60 ? s.age_s.toFixed(0) + " s ago" : Math.round(s.age_s / 60) + " min ago");
+    $("latency").textContent = s.latency_ms == null || Math.abs(s.latency_ms) > 3600000 ? "–" : s.latency_ms + " ms";
+  }
+
+  function render(s) {
+    setStatus(s);
+    $("replay").style.display = s.replay ? "" : "none";
+    if (s.replay) $("replayText").textContent = "REPLAY of " + s.replay.of + " · " + s.replay.clock + " · " + s.replay.speed + "x";
+    const m = s.nav_msg, nav = m ? (m.nav || {}) : {};
+    $("src").textContent = m ? m.src : "–";
+    $("btime").textContent = m && m.t ? m.t.replace("T", " ").replace(".000Z", "Z") : "–";
+
+    $("sog").textContent = fmt(nav.sog_kn, 1);
+    $("sogmph").textContent = nav.sog_kn == null ? "" : "kn · " + (nav.sog_kn * 1.15078).toFixed(1) + " mph";
+    $("cog").textContent = deg(nav.cog_deg);
+    $("hdg").textContent = nav.hdg_deg == null ? "–" : nav.hdg_deg.toFixed(1) + "°";
+    $("hdgstate").textContent = nav.hdg_state ? nav.hdg_state.toLowerCase() : "–";
+    $("hdgstate").className = "value " + (nav.hdg_state === "LOCKED" ? "ok" : "");
+    $("baseline").textContent = fmt(nav.baseline_m, 3, " m");
+    $("lat").textContent = fmt(nav.lat, 6); $("lon").textContent = fmt(nav.lon, 6);
+    $("fix").textContent = nav.fix == null ? "–" : (FIX[nav.fix] || ("Q" + nav.fix));
+    $("sats").textContent = nav.sats == null ? "–" : nav.sats;
+    $("hdop").textContent = fmt(nav.hdop, 1);
+    $("acc").textContent = fmt(nav.acc_m, 1, " m");
+
+    const pwr = m && m.pwr;
+    $("pwrTile").style.opacity = pwr ? 1 : 0.5;
+    $("solar").textContent = pwr ? fmt(pwr.solar_w, 0, " W") : "not reporting";
+    $("stage").textContent = pwr && pwr.charge_state ? pwr.charge_state : "–";
+    $("vbus").textContent = pwr ? fmt(pwr.v_bus, 2, " V") : "–";
+    $("ichg").textContent = pwr ? fmt(pwr.charge_a, 1, " A") : "–";
+    $("yield").textContent = pwr ? fmt(pwr.yield_wh, 0, " Wh") : "–";
+    $("soc").textContent = pwr && pwr.soc_pct != null ? fmt(pwr.soc_pct, 0, " %") : "–";
+    $("socLabel").textContent = pwr && pwr.soc_src === "typed" ? "Battery charge level (typed in from the app)"
+      : pwr && pwr.soc_src === "bms" ? "Battery charge level (from the batteries)" : "Battery charge level";
+    $("ibat").textContent = !pwr || pwr.i_bus_a == null ? "–"
+      : Math.abs(pwr.i_bus_a).toFixed(1) + " A " + (pwr.i_bus_a > 0 ? "out" : "in");
+
+    // motors: through the hub (m.prop) or straight from the motor computer (s.prop)
+    const prop = (m && m.prop) || s.prop || null;
+    const quiet = prop && prop.age_s != null && prop.age_s > 5;      // the motor computer has stopped reporting
+    const silent = !prop || quiet || prop.state === "no report";
+    const side = d => !d ? "–"
+      : d.a != null ? d.a.toFixed(2) + " A" + (d.w != null ? " · " + d.w.toFixed(0) + " W" : "")
+      : d.cmd_a != null ? d.cmd_a.toFixed(2) + " A"
+      : d.us != null ? Math.round(d.us) + " µs" : "–";
+    const sideLabel = (name, d) => name + (d && d.a != null ? ", measured" : d && d.cmd_a != null ? ", commanded" : d && d.us != null ? ", pulse width" : "");
+    $("propTile").style.opacity = silent ? 0.5 : 1;
+    $("mstate").textContent = !prop ? "not reporting" : quiet ? "no report" : (prop.state || "–");
+    $("mage").textContent = !prop || prop.age_s == null ? "–" : prop.age_s < 60 ? prop.age_s.toFixed(1) + " s" : Math.round(prop.age_s / 60) + " min";
+    $("mleft").textContent = prop && !quiet ? side(prop.l) : "–";
+    $("mright").textContent = prop && !quiet ? side(prop.r) : "–";
+    $("mleftLabel").textContent = sideLabel("Left motor", prop && prop.l);
+    $("mrightLabel").textContent = sideLabel("Right motor", prop && prop.r);
+    const watts = prop && !quiet ? [prop.l, prop.r].filter(d => d && d.w != null).map(d => d.w) : [];
+    $("mpower").textContent = watts.length ? watts.reduce((a, b) => a + b, 0).toFixed(0) + " W" + (watts.length < 2 ? " (one read)" : "") : "–";
+    $("msrc").textContent = (!prop || silent ? "–" : (prop.src || "").includes("vesc") ? "measured by the controller" : "commanded, not measured")
+      + (prop && prop.sides === "corrected" ? " · L/R cables were crossed, corrected" : "");
+
+    const link = m && m.link;
+    $("linkTile").style.opacity = link ? 1 : 0.5;
+    $("slstatus").textContent = link ? (link.starlink || "checking") : "not reporting";
+    $("slstatus").className = "value " + (link && link.starlink === "online" ? "ok" : link && link.starlink === "offline" ? "bad" : "");
+    $("dish").textContent = !link || link.dish == null ? "–" : (link.dish ? "yes" : "no");
+    $("rtt").textContent = link ? fmt(link.rtt_ms, 0, " ms") : "–";
+    $("basertt").textContent = link ? fmt(link.base_rtt_ms, 0, " ms") : "–";
+    $("avail").textContent = link ? fmt(link.avail_pct, 1, " %") : "–";
+
+    const sys = m && m.sys;
+    $("sysTile").style.opacity = sys ? 1 : 0.5;
+    $("host").textContent = sys && sys.host ? sys.host : "–";
+    $("cpu").textContent = sys ? fmt(sys.cpu_c, 1, " °C") : "–";
+    $("volt").textContent = (!sys || sys.undervolt == null ? "–" : (sys.undervolt ? "LOW NOW" : sys.undervolt_seen ? "dipped since boot" : "OK"))
+      + (sys && sys.v5 != null ? " · " + sys.v5.toFixed(2) + " V" : "");
+    $("volt").className = "value " + (sys && sys.undervolt === false && !sys.undervolt_seen ? "ok" : sys && sys.undervolt ? "bad" : "");
+    $("rate").textContent = sys && sys.rate_s != null ? sys.rate_s + " s" : "–";
+    $("mark").textContent = sys && sys.mark ? sys.mark : "–";
+
+    const cs = s.commands || {};
+    $("cmdStats").textContent = cs.sent
+      ? `${cs.answered} of ${cs.sent} answered · median ${fmt(cs.median_ms, 0, " ms")} · longest ${fmt(cs.max_ms, 0, " ms")}`
+      : "No commands sent";
+    if (cs.recent && cs.recent.length) {
+      $("cmdRows").innerHTML = cs.recent.map(r =>
+        `<tr><td>${esc(r.cmd)}${r.arg != null ? " " + esc(r.arg) : ""}</td>` +
+        `<td>${r.ok == null ? "waiting" : esc(r.detail || (r.ok ? "ok" : "failed"))}</td>` +
+        `<td class="num">${r.rtt_ms == null ? "–" : r.rtt_ms.toFixed(0) + " ms"}</td></tr>`).join("");
+    }
+
+    const c = s.counters || {};
+    $("cnav").textContent = c.nav_rx ?? "–"; $("cdrop").textContent = c.nav_dropped ?? "–";
+    $("cais").textContent = c.pings ?? "–"; $("cbad").textContent = c.bad ?? "–";
+    $("ctrack").textContent = s.track_len ?? "–"; $("creset").textContent = c.seq_resets ?? "–";
+
+    // boat marker
+    if (nav.lat != null && nav.lon != null) {
+      lastBoat = [nav.lat, nav.lon];
+      const rot = nav.hdg_deg != null ? nav.hdg_deg : nav.cog_deg;
+      boatMarker.setLatLng(lastBoat);
+      boatMarker.setIcon(L.divIcon({ className: "boat-icon", html: arrowSvg(css("--accent"), 28, rot ?? 0, rot != null), iconSize: [28, 28], iconAnchor: [14, 14] }));
+      if (!haveBoat) { boatMarker.addTo(map); map.setView(lastBoat, 16); haveBoat = true; }
+      else if (follow) map.panTo(lastBoat, { animate: true, duration: 0.5 });
+    }
+
+    // AIS targets
+    $("aisTile").style.display = s.ais && s.ais.age_s != null ? "" : "none";
+    aisLayer.clearLayers();
+    const targets = (s.ais && s.ais.targets) || [];
+    const rows = [];
+    for (const t of targets) {
+      if (t.lat == null || t.lon == null) continue;
+      const rot = t.hdg_deg != null ? t.hdg_deg : t.cog_deg;
+      const name = t.name || String(t.mmsi);
+      const mk = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: "ais-icon", html: arrowSvg(css("--ais"), 22, rot ?? 0, rot != null), iconSize: [22, 22], iconAnchor: [11, 11] }) });
+      mk.bindTooltip(`<span class="ais-label">${name}</span>`, { permanent: true, direction: "right", offset: [10, 0], className: "ais-tip", opacity: 1 });
+      mk.bindPopup(`<b>${name}</b><br>MMSI ${t.mmsi}<br>SOG ${fmt(t.sog_kn, 1)} kn · COG ${deg(t.cog_deg)} · HDG ${deg(t.hdg_deg)}<br>last report ${t.age_s} s ago`);
+      aisLayer.addLayer(mk);
+      let rng = "–", brg = "–";
+      if (lastBoat) { const [d, b] = rangeBearing(lastBoat[0], lastBoat[1], t.lat, t.lon); rng = d >= 1000 ? (d / 1852).toFixed(2) + " nm" : Math.round(d) + " m"; brg = Math.round(b) + "°"; }
+      rows.push(`<tr><td>${name}${t.name ? `<div class="muted">${t.mmsi}</div>` : ""}</td><td class="num">${rng}</td><td class="num">${brg}</td><td class="num">${fmt(t.sog_kn, 1)}</td><td class="num">${t.age_s ?? "–"} s</td></tr>`);
+    }
+    $("aisRows").innerHTML = rows.length ? rows.join("") : `<tr><td colspan="5" class="muted">${s.ais && s.ais.age_s != null ? "No targets in range" : "No AIS device reporting"}</td></tr>`;
+    $("aisMeta").textContent = s.ais && s.ais.age_s != null ? `· ${targets.length} · updated ${Math.round(s.ais.age_s)} s ago` : "";
+  }
+
+  async function pollLatest() {
+    try { render(await (await fetch("/api/latest", { cache: "no-store" })).json()); }
+    catch (e) { $("statusText").textContent = "SERVER?"; $("status").className = "pill lost"; }
+  }
+  async function pollTrack() {
+    try {
+      const r = await (await fetch("/api/track?n=1800", { cache: "no-store" })).json();
+      track.setLatLngs(r.points.map(p => [p[1], p[2]]));
+    } catch (e) { /* keep last */ }
+  }
+  async function sendCmd(cmd, arg, n) {
+    const q = new URLSearchParams({ cmd });
+    if (arg != null && arg !== "") q.set("arg", arg);
+    if (n) q.set("n", n);
+    try { await fetch("/api/cmd?" + q.toString(), { cache: "no-store" }); } catch (e) { /* shown as unanswered */ }
+  }
+  document.querySelectorAll("button[data-cmd]").forEach(b => {
+    b.onclick = () => sendCmd(b.dataset.cmd, b.dataset.arg, b.dataset.n);
+  });
+  const sendMark = () => { const t = $("markText").value.trim(); if (t) { sendCmd("mark", t); $("markText").value = ""; } };
+  $("markBtn").onclick = sendMark;
+  $("markText").addEventListener("keydown", e => { if (e.key === "Enter") sendMark(); });
+  fetch("/api/route", { cache: "no-store" }).then(r => r.json()).then(r => route.setLatLngs(r.points || [])).catch(() => {});
+
+  pollLatest(); pollTrack();
+  setInterval(pollLatest, 1000);
+  setInterval(pollTrack, 5000);
+})();
+</script>
+</body>
+</html>
